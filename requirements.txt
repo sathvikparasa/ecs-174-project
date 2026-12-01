@@ -1,0 +1,16 @@
+# Intel Macs: torch 2.2.2 is the last x86_64 macOS build (and needs numpy<2).
+# NVIDIA GPUs: install torch/torchvision first from https://pytorch.org (pick your CUDA version),
+# then `pip install -r requirements.txt`.
+torch==2.2.2; sys_platform == "darwin" and platform_machine == "x86_64"
+torchvision==0.17.2; sys_platform == "darwin" and platform_machine == "x86_64"
+torch>=2.2; sys_platform != "darwin" or platform_machine != "x86_64"
+torchvision>=0.17; sys_platform != "darwin" or platform_machine != "x86_64"
+numpy<2
+opencv-python-headless<4.12
+ultralytics<8.4
+pandas
+scikit-learn
+tqdm
+pyyaml
+matplotlib
+certifi
