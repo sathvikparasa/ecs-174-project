@@ -14,6 +14,8 @@ import argparse
 from multiprocessing import Pool
 
 import cv2
+
+cv2.setNumThreads(1)  # workers already run in parallel
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
@@ -64,8 +66,10 @@ def process(row):
     cap.release()
     if not times:
         return clip_id, "no-frames"
-    np.savez(out / "meta.npz", times=np.array(times, np.float32), frame_idx=np.array(idxs, np.int32),
+    # meta.npz marks the clip as done, so write it to a temp file first
+    np.savez(out / "meta.tmp.npz", times=np.array(times, np.float32), frame_idx=np.array(idxs, np.int32),
              all_ts=np.array(all_ts, np.float32))
+    (out / "meta.tmp.npz").replace(out / "meta.npz")
     return clip_id, "ok"
 
 
