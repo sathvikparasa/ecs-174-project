@@ -2,6 +2,7 @@
 
   python evaluate.py --name transformer_both_grid_s1 --split test
   python evaluate.py --name transformer_both_grid_s1 --split test --boxes main_test_final.csv
+  python evaluate.py --name final --split test --boxes final_test_final.csv --ckpts r3_dino_tf_stitch1_f{0..4} r3_dino_gru_stitch_f{0..4}
 
 Run train.py --test first to get the predictions. --boxes swaps in the YOLO boxes from yolo_boxes.py.
 """
@@ -18,7 +19,7 @@ import pandas as pd
 import torch
 from sklearn.metrics import classification_report
 
-from config import INDEX, RESULTS, MODELS, FRAMES, CLASSES, FEATS
+from config import INDEX, RESULTS, MODELS, FRAMES, CLASSES, BACKBONES
 from extract_features import pick_device, build_backbone
 from metrics import summarize, box_iou
 from models import Net
@@ -89,17 +90,21 @@ def failures(d, probs, path, k=4):
 
 
 @torch.no_grad()
-def inference_time(name, d, device, n=200):
-    ck = torch.load(MODELS / f"{name}.pt", map_location=device)
-    a = ck["args"]
-    pool = a.get("pool", "grid")
-    model = Net(a["model"], cells=15 if pool == "grid" else 1, d=a["d"], drop=a["drop"]).to(device).eval()
-    model.load_state_dict(ck["state"])
+def inference_time(ckpts, d, device, n=200):
+    """ckpts: one checkpoint name, or several for an ensemble (head time is summed, backbone runs once)."""
+    models = []
+    for name in ckpts:
+        a = (ck := torch.load(MODELS / f"{name}.pt", map_location=device))["args"]
+        pool, feats = a.get("pool", "grid"), a.get("feats", "resnet18")
+        feat_dir, in_dim = BACKBONES[feats]
+        m = Net(a["model"], cells=15 if pool == "grid" else 1, d=a["d"], drop=a["drop"], in_dim=in_dim).to(device).eval()
+        m.load_state_dict(ck["state"])
+        models.append(m)
     sync = {"cuda": torch.cuda.synchronize, "mps": torch.mps.synchronize}.get(device.type, lambda: None)
     ids = d.clip_id.sample(min(n, len(d)), random_state=0)
     clips = []
     for cid in ids:
-        f = torch.from_numpy(np.load(FEATS / f"{cid}.npy").astype(np.float32))
+        f = torch.from_numpy(np.load(feat_dir / f"{cid}.npy").astype(np.float32))
         if pool == "global":
             f = f.mean((2, 3), keepdim=True)
         clips.append(f)
@@ -109,11 +114,12 @@ def inference_time(name, d, device, n=200):
         m = torch.ones(1, len(f), dtype=torch.bool, device=device)
         t = torch.arange(len(f), device=device, dtype=torch.float32)[None] / 4
         sync(); t0 = time.perf_counter()
-        out = model(x, m, t); model.box_at(out, out["time_prob"].argmax(1))
+        for model in models:
+            out = model(x, m, t); model.box_at(out, out["time_prob"].argmax(1))
         sync()
         if i >= 5:  # skip warm-up
             head_ms.append(1000 * (time.perf_counter() - t0)); frames += len(f)
-    body = build_backbone(device)
+    body = build_backbone(device, feats)
     x = torch.rand(64, 3, 180, 320, device=device)
     for _ in range(3):
         body(x)
@@ -134,6 +140,7 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--split", default="test")
     ap.add_argument("--boxes", default="", help="CSV in results/ with boxes to use instead of the model's")
+    ap.add_argument("--ckpts", nargs="+", default=None, help="checkpoints to time (default: --name)")
     ap.add_argument("--device", default="auto")
     args = ap.parse_args()
 
@@ -149,7 +156,7 @@ def main():
     rep = dict(summary=summarize(d),
                classification_report=classification_report(d.label, d.pred_label, labels=range(len(CLASSES)),
                                                             target_names=CLASSES, output_dict=True, zero_division=0),
-               inference=inference_time(args.name, d, pick_device(args.device)))
+               inference=inference_time(args.ckpts or [args.name], d, pick_device(args.device)))
     tag = f"{args.name}_{args.split}{'_yolo' if args.boxes else ''}"
     json.dump(rep, open(RESULTS / f"{tag}_report.json", "w"), indent=1)
 

@@ -1,8 +1,9 @@
-"""Train a model that predicts crash type, crash time and the crash box from the ResNet features.
+"""Train a model that predicts crash type, crash time and the crash box from backbone features.
 
   python train.py --model transformer
   python train.py --model transformer --data real          # real / synthetic / both
   python train.py --model transformer --pool global        # no spatial grid
+  python train.py --model transformer --feats dinov2       # DINOv2 features instead of ResNet-18
   python train.py --model transformer --flip               # needs extract_features.py --flip
   python train.py --model transformer --folds 5 --fold 0   # cross-validation on real train
   python train.py --name transformer_both_grid_s1 --model transformer --eval_only --test
@@ -24,7 +25,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 from torch.utils.data import DataLoader
 from torchvision.ops import generalized_box_iou_loss
 
-from config import INDEX, MODELS, RESULTS, CLASSES
+from config import INDEX, MODELS, RESULTS, CLASSES, BACKBONES
 from dataset import ClipFeatures, collate
 from extract_features import pick_device
 from metrics import summarize
@@ -90,7 +91,9 @@ def main():
     ap.add_argument("--model", default="tcn", choices=["mlp", "tcn", "gru", "transformer"])
     ap.add_argument("--data", default="both", choices=["real", "synthetic", "both"])
     ap.add_argument("--pool", default="grid", choices=["grid", "global"])
+    ap.add_argument("--feats", default="resnet18", choices=list(BACKBONES))
     ap.add_argument("--flip", action="store_true")
+    ap.add_argument("--stitch", type=float, default=0.0, help="chance of padding a training clip with distractor frames")
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--bs", type=int, default=16)
     ap.add_argument("--lr", type=float, default=1e-3)
@@ -124,7 +127,8 @@ def main():
 
     def loader(d, train=False):
         ds = ClipFeatures(d, train=train, num_frames=args.num_frames if train else None,
-                          flip=args.flip and train, pool=args.pool)
+                          flip=args.flip and train, pool=args.pool, feats=args.feats,
+                          stitch=args.stitch if train else 0.0)
         if train:
             return DataLoader(ds, args.bs, shuffle=True, collate_fn=collate, num_workers=args.workers,
                               persistent_workers=args.workers > 0, drop_last=True)
@@ -132,7 +136,8 @@ def main():
 
     tr_dl, va_dl = loader(tr, train=True), loader(va)
 
-    model = Net(args.model, cells=15 if args.pool == "grid" else 1, d=args.d, drop=args.drop).to(device)
+    model = Net(args.model, cells=15 if args.pool == "grid" else 1, d=args.d, drop=args.drop,
+                in_dim=BACKBONES[args.feats][1]).to(device)
     cw = class_weights(tr.label).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.wd)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, args.lr, total_steps=args.epochs * len(tr_dl), pct_start=0.1)
@@ -178,7 +183,7 @@ def main():
 
     model.load_state_dict(torch.load(ckpt, map_location=device)["state"])
     sets = {"val": va}
-    if args.test and not args.folds:
+    if args.test:
         sets["test"] = df[df.split == "test"]
     final = {}
     for split, d in sets.items():

@@ -1,4 +1,4 @@
-"""Models that run on the precomputed ResNet-18 features.
+"""Models that run on the precomputed backbone features.
 
 Every model has the same input projection and the same three heads (type, time, box).
 Only the temporal part in the middle changes: mlp, tcn, gru or transformer.
@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
-from config import FEAT_DIM, SAMPLE_FPS, CLASSES
+from config import SAMPLE_FPS, CLASSES
 
 
 class MLP(nn.Module):
@@ -74,9 +74,9 @@ TEMPORAL = {"mlp": MLP, "tcn": TCN, "gru": GRU, "transformer": Transformer}
 
 
 class Net(nn.Module):
-    def __init__(self, temporal="tcn", cells=15, d=128, drop=0.3):
+    def __init__(self, temporal="tcn", cells=15, d=128, drop=0.3, in_dim=512):
         super().__init__()
-        self.proj = nn.Sequential(nn.LayerNorm(FEAT_DIM), nn.Dropout(drop), nn.Linear(FEAT_DIM, d), nn.GELU())
+        self.proj = nn.Sequential(nn.LayerNorm(in_dim), nn.Dropout(drop), nn.Linear(in_dim, d), nn.GELU())
         self.cell_emb = nn.Parameter(torch.zeros(cells, d))
         self.temporal = TEMPORAL[temporal](d, drop)
         self.time_head = nn.Sequential(nn.LayerNorm(d), nn.Linear(d, 1))

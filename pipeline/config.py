@@ -28,8 +28,12 @@ FRAME_H, FRAME_W = 180, 320       # stored frame size (16:9)
 KEYFRAME_MAX_W = 1280             # full-res accident frame is downscaled to this width
 
 # ---- CNN features ---------------------------------------------------------
-BACKBONE = "resnet18"
-FEAT_GRID = (3, 5)                # layer4 map (6x10) avg-pooled to this grid
+FEAT_GRID = (3, 5)                # backbone feature map avg-pooled to this grid
+# backbone -> (feature folder, channels)
+BACKBONES = {
+    "resnet18": (FEATS, 512),
+    "dinov2": (WORK / "features_dinov2", 768),
+}
 FEAT_DIM = 512
 
 # ---- YOLO -----------------------------------------------------------------
@@ -37,5 +41,5 @@ YOLO_WEIGHTS = "yolov8s.pt"
 # COCO ids: person, bicycle, car, motorcycle, bus, truck
 YOLO_CLASSES = [0, 1, 2, 3, 5, 7]
 
-for d in (WORK, FRAMES, KEYFRAMES, FEATS, MODELS, RESULTS, WEIGHTS):
+for d in (WORK, FRAMES, KEYFRAMES, MODELS, RESULTS, WEIGHTS, *(f for f, _ in BACKBONES.values())):
     d.mkdir(parents=True, exist_ok=True)

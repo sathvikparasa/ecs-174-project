@@ -1,6 +1,6 @@
 """Datasets for the extracted clips.
 
-ClipFrames loads the JPEG frames, ClipFeatures loads the ResNet-18 features from extract_features.py.
+ClipFrames loads the JPEG frames, ClipFeatures loads the backbone features from extract_features.py.
 Both return the same labels for each clip:
   times      timestamp of each frame (s)
   time_idx   index of the frame closest to the accident
@@ -19,7 +19,7 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-from config import FRAMES, FEATS
+from config import FRAMES, BACKBONES
 
 TIME_SIGMA = 0.5  # seconds
 
@@ -49,12 +49,16 @@ class ClipFrames(Dataset):
 
 
 class ClipFeatures(Dataset):
-    # for the pooling ablation, pool="global" averages the 3x5 grid down to one vector
-    def __init__(self, df: pd.DataFrame, train=False, num_frames=None, flip=False, pool="grid"):
+    # pool="global" averages the 3x5 grid down to one vector (pooling ablation).
+    # stitch=p: in training, with probability p, glue pre-crash frames from another clip before or after
+    # this one, so the model also practises on long clips with lots of normal driving (like the test set).
+    def __init__(self, df: pd.DataFrame, train=False, num_frames=None, flip=False, pool="grid", feats="resnet18",
+                 stitch=0.0):
         self.df = df.reset_index(drop=True)
-        self.train, self.num_frames, self.pool = train, num_frames, pool
+        self.train, self.num_frames, self.pool, self.stitch = train, num_frames, pool, stitch
+        self.dir = BACKBONES[feats][0]
         self.times = {c: np.load(FRAMES / c / "meta.npz")["times"] for c in self.df.clip_id}
-        self.has_flip = {c: (FEATS / f"{c}_flip.npy").exists() for c in self.df.clip_id} if flip else {}
+        self.has_flip = {c: (self.dir / f"{c}_flip.npy").exists() for c in self.df.clip_id} if flip else {}
 
     def __len__(self):
         return len(self.df)
@@ -67,14 +71,36 @@ class ClipFeatures(Dataset):
         name, box = r.clip_id, row_box(r)
         if self.train and self.has_flip.get(r.clip_id) and random.random() < 0.5:
             name, box = f"{r.clip_id}_flip", flip_box(box)
-        f = np.load(FEATS / f"{name}.npy", mmap_mode="r")
+        f = self.load(name)
         assert len(f) == len(times), f"{name}: {len(f)} features but {len(times)} timestamps"
-        f = torch.from_numpy(np.array(f[s:e], dtype=np.float32))
+        f, t, k, acc_t = f[s:e], times[s:e], acc - s, r.accident_time
+        if self.train and random.random() < self.stitch:
+            f, t, k, acc_t = self.add_distractor(f, t, k, acc_t)
+        f = torch.from_numpy(np.array(f, dtype=np.float32))
         if self.pool == "global":
             f = f.mean((2, 3), keepdim=True)
-        item = labels(r, times[s:e], acc - s, box)
+        item = labels(r, t, k, box, acc_t)
         item["feats"] = f
         return item
+
+    def load(self, name):
+        return np.load(self.dir / f"{name}.npy", mmap_mode="r")
+
+    def add_distractor(self, f, t, k, acc_t, gap=0.25):
+        room = (self.num_frames or 160) - len(t)
+        o = self.df.iloc[random.randrange(len(self.df))]
+        ot = self.times[o.clip_id]
+        pre = np.flatnonzero(ot < o.accident_time - 2.0)  # well before the other clip's crash
+        if room < 4 or len(pre) < 4:
+            return f, t, k, acc_t
+        L = random.randint(4, min(room, len(pre)))
+        a = random.randint(0, len(pre) - L)
+        of = np.asarray(self.load(o.clip_id)[pre[a]:pre[a] + L])
+        ot = ot[pre[a]:pre[a] + L] - ot[pre[a]]
+        if random.random() < 0.5:  # before
+            shift = ot[-1] + gap - t[0]
+            return np.concatenate([of, f]), np.concatenate([ot, t + shift]), k + L, acc_t + shift
+        return np.concatenate([f, of]), np.concatenate([t, ot + t[-1] + gap]), k, acc_t
 
 
 def nearest_idx(times, t):
@@ -109,11 +135,12 @@ def soft_time_target(t, accident_time, sigma=TIME_SIGMA):
     return (q / q.sum()).astype(np.float32)
 
 
-def labels(r, t, time_idx, box):
+def labels(r, t, time_idx, box, accident_time=None):
+    acc_t = r.accident_time if accident_time is None else accident_time
     t = t.astype(np.float32)
     return dict(times=torch.from_numpy(t), time_idx=time_idx,
-                time_soft=torch.from_numpy(soft_time_target(t, r.accident_time)),
-                label=int(r.label), box=torch.from_numpy(box), accident_time=float(r.accident_time),
+                time_soft=torch.from_numpy(soft_time_target(t, acc_t)),
+                label=int(r.label), box=torch.from_numpy(box), accident_time=float(acc_t),
                 clip_id=r.clip_id)
 
 
