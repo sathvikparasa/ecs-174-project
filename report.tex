@@ -1,0 +1,115 @@
+% Machine Learning Final Project Report
+% Replace the title, author names, and all bracketed prompts.
+% Compile twice with pdfLaTeX to resolve citations and table references.
+% The bibliography is built in, so this file can be shared on its own.
+
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+
+\title{Detecting Car Crashes from Traffic Cameras}
+% Add or remove names using \and to match your team.
+\author{{Hai Dang Nguyen} \\
+        {Puja Devarasetty} \\
+        {Sathvik Parasa}}
+
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+[State the machine learning problem, including what the model predicts or
+produces. Explain why the problem matters and what your project aims to
+accomplish.]
+
+\section{Related Work}
+[Summarize the findings or methods of relevant prior research
+\cite{prior-work}. Explain how that research informed your choice of
+method, baseline, or evaluation, and describe how your project relates to it. It is better to cite \textit{less} works you actually understand, than submit a slop grenade of citations. FYI, many concepts in class can be traced back to papers and cited. ]
+
+\section{Method}
+[Describe your approach from input to output. Explain the main steps,
+including the model or algorithm and its training objective, where
+applicable. Justify your major design choices. Add equations or a diagram
+if they help a reader understand the method.]
+
+\section{Experiments and Results}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{zs_curve.pdf}
+    \caption{Demo figure so you know how to add them.}
+    \label{fig:example}
+\end{figure}
+\subsection{Dataset and Preparation}
+[Identify and cite the dataset. Describe its size, inputs, and target labels
+where applicable. Explain any cleaning, preprocessing, or augmentation.
+Report the sizes of the training, validation, and test sets and how you
+created them, or describe the evaluation protocol you used. Explain any
+steps you took to prevent data leakage, such as fitting preprocessing
+parameters on the training set only.]
+
+\subsection{Experimental Setup and Implementation}
+[Describe the baselines and how you selected the final model. Report
+relevant settings, such as the optimizer, learning rate, batch size,
+number of epochs, and random seed. Cite existing code you used
+\cite{existing-code}, give its version or commit where available, and
+explain what your team reused, modified, or implemented.]
+
+\subsection{Results}
+[Define your evaluation metrics and explain why they suit the task.
+Replace the example rows and metric headings in Table~\ref{tab:results}
+with your own, and identify the evaluation split. Compare your method to
+the baseline and explain what the results show. Discuss notable errors
+or limitations where supported by the evidence.] You can also refer to Figure \ref{fig:example} like this.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Performance on the [evaluation split]. Higher is better for the example metrics.}
+  \label{tab:results}
+  \begin{tabular}{lcc}
+    \toprule
+    Method & Accuracy (\%) & Macro F1 \\
+    \midrule
+    {[Baseline]} & [value] & [value] \\
+    {[Project method]} & [value] & [value] \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Team Member Contributions [not counted in the page budget]}
+% List every team member using the same full name as in the author line.
+\begin{description}
+  \item[{[Full Name of Team Member 1]}] [Describe this member's specific contributions.]
+  \item[{[Full Name of Team Member 2]}] [Describe this member's specific contributions.]
+  \item[{[Full Name of Team Member 3]}] [Describe this member's specific contributions.]
+  \item[Shared responsibilities] [Identify work done jointly and who participated.]
+\end{description}
+
+\subsection{External Code and AI Tool Use}
+[List and cite each external code source or AI tool used in the project.
+For GitHub code or other external code, identify the repository and
+version or commit if available, and explain what you reused or modified
+\cite{existing-code}. For each AI tool, give its name and model or version
+if known, and describe the specific tasks it supported
+\cite{ai-tool}. Examples include outlining, drafting, or editing the
+report, writing or debugging code, and interpreting results. If a tool
+supported several tasks, describe each use. If your team used no external
+code or AI tools, state that explicitly.]
+
+% Replace the sample entries with actual sources and add entries as needed.
+% Use \cite{key} wherever you discuss a source.
+\begin{thebibliography}{9}
+  \bibitem{prior-work}
+  [Author names]. [Paper title]. \emph{[Venue]}, [year]. [DOI or URL].
+
+  \bibitem{existing-code}
+  [Author or organization]. \emph{[Software or repository name]}.
+  [Version or commit], [year]. [Repository URL].
+  \bibitem{ai-tool}
+  [Provider]. \emph{[AI tool or model name]}. [Version if known],
+  [date accessed]. [Tool or documentation URL].
+\end{thebibliography}
+
+\end{document}
