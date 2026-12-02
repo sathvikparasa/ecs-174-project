@@ -15,6 +15,20 @@ Entry format: date · person · tool + model · task · files/outputs affected �
 | 2026-11-30 | Nguyen | same | Computed trivial baselines (majority class, median time, mean box) and a source-video leakage check across splits | numbers in planning notes | |
 | 2026-11-30 | Nguyen | same | Planned experiments, compute budget and report outline against the course template | planning notes | |
 | 2026-11-30 | Nguyen | same | Set up repo (`.gitignore`, `requirements.txt`, `README.md`, this log) | repo files | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Reviewed repository and proposal, explained setup and feature extraction, and outlined next project steps | `AI_USAGE.md`; project guidance | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Inspected five real training clips, their accident times and bounding boxes; generated a frame comparison | clip comparison image; analysis | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Implemented a frozen-feature full-clip bidirectional GRU for crash time and type, and ran a small training and validation smoke test | `pipeline/train_gru.py`, `README.md`, smoke-test outputs in `work/` | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Compared GRU validation predictions with training-derived majority-class and median-time baselines; inspected per-class performance | validation analysis in chat | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Analyzed real and synthetic class distributions, added optional real-clip classification weighting, and ran and compared a 10-epoch validation experiment | `pipeline/train_gru.py`; `work/models/gru_real_weight_best.pt`; `work/results/gru_real_weight_*` | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Added predicted-time-weighted type pooling, smoke-tested and trained a 10-epoch comparison, and analyzed validation metrics | `pipeline/train_gru.py`; `work/models/gru_time_pool_best.pt`; `work/results/gru_time_pool_*` | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Examined original model validation errors by type and duration; generated predicted-versus-labeled frame comparisons | validation error analysis and image | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Implemented spatial-grid feature projection, smoke-tested and trained a 10-epoch GRU comparison, and analyzed validation errors | `pipeline/train_gru.py`; `work/models/gru_grid_best.pt`; `work/results/gru_grid_*` | |
+| 2026-12-01 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Ran and compared three additional random-seed training runs of the original GRU on the validation split | `work/models/gru_seed{11,22,33}_best.pt`; `work/results/gru_seed*` | |
+| 2026-12-02 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Audited current split for duplicate paths and potential cross-split source-video groups using filename heuristics; compared validation subsets | split audit and validation analysis in chat | |
+| 2026-12-02 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Implemented and verified a deterministic source-grouped real train/validation split, preserving official test assignments and excluding potential train-test source overlap; generated a shareable manifest | `pipeline/build_index.py`, `README.md`, `splits/grouped_in_distribution.csv`, `work/index.csv` | |
+| 2026-12-02 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Retrained the original GRU for 10 epochs on the source-grouped split and evaluated the best validation-loss checkpoint | `work/models/gru_grouped_seed42_best.pt`; `work/results/gru_grouped_seed42_*` | |
+| 2026-12-02 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Implemented and ran fixed-box and YOLO localization baselines on grouped validation clips at predicted and labeled times | `pipeline/localization_baseline.py`, `README.md`, `work/results/localization_grouped_*` | |
+| 2026-12-02 | Puja | Codex (OpenAI), GPT-6.1 Terra Light | Implemented and evaluated nearby-vehicle union-box localization and oracle candidate diagnostics on grouped validation | `pipeline/localization_pairs.py`, `README.md`, `work/results/localization_pairs_grouped_*` | |
 
 ## Human decisions
 
@@ -29,6 +43,8 @@ Decisions made by team members (not by the AI tool), including where they overro
 | 2026-11-30 | Nguyen | Repo holds code only; each teammate downloads the ACCIDENT dataset separately. |
 | 2026-11-30 | Nguyen | Compute: two Colab Pro accounts, Nguyen's RTX 2060 (6 GB) desktop, possibly a third member's GPU; deadline in 3 days. |
 | 2026-11-30 | Nguyen | Use AI agents to speed up work, and disclose all AI use in the report's §5.1 via this log. |
+| 2026-12-01 | Puja | Chose a frozen pretrained ResNet-18 with a single-layer bidirectional GRU for full-clip time and type prediction; defer YOLO localization. |
+| 2026-12-02 | Puja | Adopted source-grouped real train/validation assignments, retained official real test assignments, and excluded apparent train-test source overlaps from training. |
 
 ## External code, models and data
 
