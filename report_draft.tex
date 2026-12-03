@@ -65,7 +65,7 @@ clips made with the CARLA driving simulator \cite{carla}.
   to lie between 0 and 1.
 \end{enumerate}
 
-\textbf{Shared heads.} Sathvik's models and the 3D CNN share the same three output heads. A head is a
+\textbf{Prediction heads.} The shared-head temporal models and the 3D CNN use three output heads. A head is a
 small network that makes one prediction. The model first makes one feature vector per frame.
 \begin{itemize}
   \item \emph{Time head.} It gives each frame a score. A softmax turns the scores into a probability for
@@ -82,14 +82,13 @@ The total loss is the sum of the three losses.
 \textbf{Approach 1: pretrained frame features.} A frozen pretrained network encodes each frame.
 ``Frozen'' means its weights do not change in training. We use ResNet-18 trained on ImageNet
 \cite{resnet}, or DINOv2, a vision transformer (ViT) \cite{dinov2}. A temporal model then reads the
-sequence of frame features. Sathvik tried four temporal models: a multilayer perceptron (MLP), a temporal
-convolutional network (TCN), a gated recurrent unit (GRU) network and a transformer. His final model is
-an ensemble of models trained with 5-fold cross-validation. Crash type comes from the DINOv2 transformer
-models. Crash time comes from the average of the transformer and GRU time curves. He also used
-``stitching'': he padded training clips with normal-driving frames from other clips. This makes
-training clips as long as test clips. \todo{Sathvik: confirm.}
+sequence of frame features. We explored four temporal models: a multilayer perceptron (MLP), a temporal
+convolutional network (TCN), a gated recurrent unit (GRU) network and a transformer. One ensemble configuration combines models trained with 5-fold cross-validation. Crash type comes from the DINOv2 transformer
+models. Crash time comes from the average of the transformer and GRU time curves. We also explored
+``stitching'': extending training clips with frames from other clips to reduce the length mismatch
+between training and test. \todo{Confirm the final ensemble and stitching settings.}
 
-Puja built a separate model. It uses ResNet-18 features averaged over the frame, then a bidirectional
+A simpler baseline in this approach uses ResNet-18 features averaged over the frame, followed by a bidirectional
 GRU (BiGRU). A BiGRU reads the sequence forwards and backwards. It has one bidirectional layer with 128 hidden units per direction and separate time and type heads,
 but no box head. A Gaussian soft target supervises time; cross-entropy supervises type. The baseline
 uses the sum of these losses without class weights. Padding masks exclude nonexistent frames.
@@ -103,13 +102,11 @@ head needs. It also works on clips of any length. We can set the number of stage
 the temporal kernel size from the command line. This let us compare six designs
 (Section~\ref{sec:results}).
 
-\textbf{Finding the box with YOLO.} Puja tested YOLO as another way to get the box. A YOLOv8 model
+\textbf{Finding the box with YOLO.} We also tested YOLO as a separate localization baseline. A YOLOv8 model
 trained on the Common Objects in Context (COCO) dataset finds vehicles in the frame at the predicted
-crash time. The true box covers both colliding vehicles. So the rule picks the most confident pair of
-touching vehicles and takes the box around both. If there is no pair, it uses the most confident single
+crash time. The true box covers both colliding vehicles. So the rule picks the pair of nearby or touching vehicles with the highest minimum detection confidence and takes the box around both. If there is no pair, it uses the most confident single
 vehicle. If there is no vehicle, it uses the average training box.
-\todo{Were yolo\_boxes.py (learned box picker) or Sathvik's YOLO + ByteTrack motion features for crash
-type run? His commit calls the motion features a negative result. Include or drop.}
+\todo{Confirm whether the learned YOLO selector or YOLO + ByteTrack motion features were evaluated.}
 
 \section{Experiments and Results}
 \subsection{Dataset and Preparation}
@@ -120,7 +117,7 @@ only real clips.
 \textbf{Validation split.} Some real clips are cut from the same source video. A random split put the
 same scene in both training and validation. So we split validation by source video. This gives 73
 validation clips. Training has 434 real and 2{,}211 synthetic clips. No source video is in both.
-Puja's separate grouped split has 427 real training clips, 75 real validation clips, and the same
+A separate grouped evaluation uses 427 real training clips, 75 real validation clips, and the same
 1{,}520 official real test clips. All 2{,}211 synthetic clips are used for training; five real training
 clips are excluded because their inferred source also occurs in the official test set. Source IDs are
 inferred from filenames, so grouping is a conservative heuristic rather than verified source identity.
@@ -133,7 +130,7 @@ frame instead. It matches the labels exactly. We checked the labels by drawing t
 frame for real and synthetic clips.
 
 \textbf{Class imbalance.} Synthetic clips are mostly rear-end and head-on. Real test clips are mostly
-single-vehicle and T-bone. Some models use class weights; Puja's reported BiGRU baseline does not.
+single-vehicle and T-bone. Some models use class weights; the reported BiGRU baseline does not.
 Models are selected using real validation clips.
 
 \subsection{Experimental Setup and Implementation}
@@ -145,7 +142,7 @@ Models are selected using real validation clips.
   \item Box: mean intersection over union (mIoU). IoU is the overlap area divided by the combined area.
   We read the box at the predicted time. We also read it at the true time to check the box head alone.
 \end{itemize}
-For the shared 3D CNN and Sathvik's models, one validation score weights the three tasks equally:
+For the 3D CNN and shared-head temporal models, one validation score weights the three tasks equally:
 $\text{score} = \tfrac13(\text{macro F1} + \text{share within 1\,s} + \text{box mIoU})$.
 
 \textbf{Baselines.} Predict the most common class, the median training crash time and the average
@@ -159,15 +156,15 @@ score. We used one NVIDIA RTX 2060 graphics card (6 GB). Each run took 27 to 37 
 JPEG frames, not the graphics card, limited the speed. We tested six designs, one run each
 (Table~\ref{tab:sweep}). We did not use the test set.
 
-\textbf{Pretrained-feature settings.} Sathvik's default: 30 epochs, AdamW, learning rate $10^{-3}$,
-batch size 16, 160-frame windows. He keeps the epoch with the best validation score.
-Puja's BiGRU: 10 epochs, Adam optimizer, learning rate $10^{-3}$, batch size 8, seed 42. The selected
+\textbf{Pretrained-feature settings.} The shared-head configuration defaults to 30 epochs, AdamW,
+learning rate $10^{-3}$, batch size 16, and 160-frame windows; it selects the best validation score.
+The separate BiGRU baseline uses 10 epochs, Adam optimizer, learning rate $10^{-3}$, batch size 8, seed 42. The selected
 checkpoint is epoch 5, with the lowest validation loss. Training used precomputed frozen ResNet-18
-features and ran on CPU. Her comparison uses the most common class and median crash time computed
-from the full training split; the fixed box averages real training boxes. \todo{Sathvik: confirm settings of the final runs.}
+features and ran on CPU. Its comparison uses the most common class and median crash time computed
+from the full training split; the fixed box averages real training boxes. \todo{Confirm settings of the final ensemble runs.}
 
 \textbf{Code.} The team developed PyTorch training and evaluation code with AI assistance, as
-described below. Puja's run used PyTorch 2.8.0, torchvision 0.23.0, OpenCV 4.11.0 and Ultralytics
+described below. The reported BiGRU run used PyTorch 2.8.0, torchvision 0.23.0, OpenCV 4.11.0 and Ultralytics
 8.3.253, with released ImageNet ResNet-18 and COCO-pretrained YOLOv8s weights \cite{resnet,yolov8}.
 \todo{Teammates: add versions for your runs.}
 
@@ -210,8 +207,8 @@ fewest parameters.
 
 \begin{table}[htbp]
   \centering
-  \caption{Validation results. Rows marked $\dagger$ use Puja's 75-clip split; the 3D CNN row uses
-  a different 73-clip split. These rows are not directly comparable. \todo{Add Sathvik's results and any final test results.}}
+  \caption{Validation results. Rows marked $\dagger$ use the 75-clip grouped split; the 3D CNN row uses
+  a different 73-clip split. These rows are not directly comparable. \todo{Add ensemble results and any final test results.}}
   \label{tab:results}
   \small
   \begin{tabular}{lccccc}
@@ -227,7 +224,7 @@ fewest parameters.
   \end{tabular}
 \end{table}
 
-\textbf{BiGRU and YOLO validation.} On Puja's 75-clip grouped validation split, the BiGRU achieves
+\textbf{BiGRU and YOLO validation.} On the 75-clip grouped validation split, the BiGRU achieves
 52.0\% accuracy, 0.329 macro F1, and 2.63\,s mean time error, versus 16.0\%, 0.055, and 3.14\,s
 for the simple baselines. Median time error is 1.87\,s; 32\% of predictions are within 1\,s,
 compared with 14 of 75 (18.7\%) for the median-time baseline. For
@@ -248,7 +245,7 @@ not by itself establish why a particular prediction failed.
 \textbf{Limitations.} Each 3D CNN design ran once. Validation has only 73 to 75 clips, with 4 head-on
 clips, so macro F1 is noisy. We chose the best epoch on the same validation set, so validation scores
 are a little optimistic. The models see the whole clip, including frames after the crash, so they do
-not demonstrate live detection. Puja's full end-to-end inference time was not measured. Crash-only
+not demonstrate live detection. End-to-end inference time for the BiGRU and YOLO baseline was not measured. Crash-only
 validation clips cannot establish the false-alarm rate on ordinary traffic. \todo{Add test results if evaluated.}
 
 \section{Team Member Contributions [not counted in the page budget]}
