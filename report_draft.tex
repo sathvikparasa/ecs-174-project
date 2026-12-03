@@ -1,0 +1,276 @@
+% Machine Learning Final Project Report
+% Replace the title, author names, and all bracketed prompts.
+% Compile twice with pdfLaTeX to resolve citations and table references.
+% The bibliography is built in, so this file can be shared on its own.
+
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{Detecting Car Crashes from Traffic Cameras}
+% Add or remove names using \and to match your team.
+\author{{Hai Dang Nguyen} \\
+        {Puja Devarasetty} \\
+        {Sathvik Parasa}}
+
+
+\begin{document}
+\maketitle
+% ROUGH DRAFT (Dec 3). Red [TODO] notes mark gaps.
+% Sources: experiments/3dcnn_sweep.md (feat--3dcnn), experiment_results/README.md (puja-gru-localization),
+% code on feat--train-models. Sathvik's results are not in the repo yet.
+
+\section{Introduction}
+Car crashes kill about 40,000 people a year in the US. They injure millions more. A first crash can
+cause more crashes. Fast emergency response saves lives.
+
+Most US intersections and highways already have traffic cameras. There are too many video feeds for
+people to watch. Our project helps watch them. Given a video clip from a fixed traffic camera, we
+predict three things:
+when the crash happens, where it is in the frame, and what type of crash it is.
+The five types are rear-end, T-bone, head-on, sideswipe and single-vehicle.
+
+One use is an automatic alert to emergency dispatch. The alert would give the crash location and type.
+The data could also help cities design safer roads and intersections.
+
+\section{Related Work}
+A convolutional neural network (CNN) is the standard model for images. A 3D CNN also slides its filters
+over time, so it can learn motion from video \cite{c3d}. 3D CNNs need a lot of video data.
+Inflated 3D networks (I3D) start from 2D image weights to reduce this need \cite{i3d}. We test a small
+3D CNN with no pretraining. This shows how well it works on a small real dataset.
+
+A cheaper option uses a pretrained image model on each frame. We use ResNet-18 \cite{resnet} and DINOv2
+\cite{dinov2} this way. A second model then looks at the sequence of frame features. Our other models
+follow this design.
+
+You Only Look Once (YOLO) is a fast object detector \cite{yolov8}. ByteTrack follows detected objects
+across frames \cite{bytetrack}. Both work without any training on crash data. We use them to find
+vehicles.
+
+We use the ACCIDENT dataset \cite{accident}. It has real traffic-camera clips. It also has synthetic
+clips made with the CARLA driving simulator \cite{carla}.
+\todo{One sentence on the dataset paper's own baselines, if we cite them.}
+
+\section{Method}
+\textbf{Task.} The input is a video clip from a fixed traffic camera. The model predicts three outputs:
+\begin{enumerate}
+  \item Crash type: one of five classes.
+  \item Crash time, in seconds.
+  \item Crash box: a box around the colliding vehicles at the moment of contact. Box corners are scaled
+  to lie between 0 and 1.
+\end{enumerate}
+
+\textbf{Shared heads.} Sathvik's models and the 3D CNN share the same three output heads. A head is a
+small network that makes one prediction. The model first makes one feature vector per frame.
+\begin{itemize}
+  \item \emph{Time head.} It gives each frame a score. A softmax turns the scores into a probability for
+  each frame. The predicted time is the frame with the highest probability. The training target is a
+  Gaussian curve centred on the true crash time. This target forgives small timing errors.
+  \item \emph{Type head.} It combines two summaries: the frames near the predicted crash, and the whole
+  clip. The loss is cross-entropy with class weights. The weights stop common classes from dominating.
+  \item \emph{Box head.} It reads a $3\times5$ grid of features at one frame. In training this is the
+  true crash frame. At test time it is the predicted crash frame. The loss is $5\times$ the L1 loss
+  (mean absolute difference) plus the generalized intersection over union (GIoU) loss \cite{giou}.
+\end{itemize}
+The total loss is the sum of the three losses.
+
+\textbf{Approach 1: pretrained frame features.} A frozen pretrained network encodes each frame.
+``Frozen'' means its weights do not change in training. We use ResNet-18 trained on ImageNet
+\cite{resnet}, or DINOv2, a vision transformer (ViT) \cite{dinov2}. A temporal model then reads the
+sequence of frame features. Sathvik tried four temporal models: a multilayer perceptron (MLP), a temporal
+convolutional network (TCN), a gated recurrent unit (GRU) network and a transformer. His final model is
+an ensemble of models trained with 5-fold cross-validation. Crash type comes from the DINOv2 transformer
+models. Crash time comes from the average of the transformer and GRU time curves. He also used
+``stitching'': he padded training clips with normal-driving frames from other clips. This makes
+training clips as long as test clips. \todo{Sathvik: confirm.}
+
+Puja built a separate model. It uses ResNet-18 features averaged over the frame, then a bidirectional
+GRU (BiGRU). A BiGRU reads the sequence forwards and backwards. It has its own time and type heads and
+no box head. Its time target is also a Gaussian. It does not use class weights.
+
+\textbf{Approach 2: 3D CNN from scratch.} This model learns from raw frames. All weights start random.
+Frames are resized to $112\times200$ pixels. A first 3D convolution is followed by stages of residual
+blocks. Each block has two 3D convolutions and a skip connection. The key choice: the network shrinks
+the frame size but never the number of frames. So it keeps one feature vector per frame, which the time
+head needs. It also works on clips of any length. We can set the number of stages, blocks, channels and
+the temporal kernel size from the command line. This let us compare six designs
+(Section~\ref{sec:results}).
+
+\textbf{Finding the box with YOLO.} Puja tested YOLO as another way to get the box. A YOLOv8 model
+trained on the Common Objects in Context (COCO) dataset finds vehicles in the frame at the predicted
+crash time. The true box covers both colliding vehicles. So the rule picks the most confident pair of
+touching vehicles and takes the box around both. If there is no pair, it uses the most confident single
+vehicle. If there is no vehicle, it uses the average training box.
+\todo{Were yolo\_boxes.py (learned box picker) or Sathvik's YOLO + ByteTrack motion features for crash
+type run? His commit calls the motion features a negative result. Include or drop.}
+
+\section{Experiments and Results}
+\subsection{Dataset and Preparation}
+ACCIDENT \cite{accident} has real clips and 2{,}211 synthetic clips. Real clips use the official split:
+507 training clips and 1{,}520 test clips. All synthetic clips are for training only. The test set has
+only real clips.
+
+\textbf{Validation split.} Some real clips are cut from the same source video. A random split put the
+same scene in both training and validation. So we split validation by source video. This gives 73
+validation clips. Training has 434 real and 2{,}211 synthetic clips. No source video is in both.
+\todo{Puja's results use a different split: 75 validation and 427 real training clips. It drops 5 clips
+whose source video also appears in test. Pick one split for the final numbers.}
+
+\textbf{Frames.} We take 4 frames per second (fps). Many real clips have a variable frame rate. So
+frame number divided by fps does not match the labelled crash time. We use the decoded time of each
+frame instead. It matches the labels exactly. We checked the labels by drawing the true box on the crash
+frame for real and synthetic clips.
+
+\textbf{Class imbalance.} Synthetic clips are mostly rear-end and head-on. Real test clips are mostly
+single-vehicle and T-bone. We use class weights and choose models on real validation clips only.
+
+\subsection{Experimental Setup and Implementation}
+\textbf{Metrics.}
+\begin{itemize}
+  \item Type: accuracy and macro F1 score. F1 combines precision and recall. Macro F1 averages it over
+  classes, so rare classes count as much as common ones.
+  \item Time: mean absolute error (MAE) in seconds, and the share of clips within 1 second.
+  \item Box: mean intersection over union (mIoU). IoU is the overlap area divided by the combined area.
+  We read the box at the predicted time. We also read it at the true time to check the box head alone.
+\end{itemize}
+To pick models we use one score. It weights the three tasks equally:
+$\text{score} = \tfrac13(\text{macro F1} + \text{share within 1\,s} + \text{box mIoU})$.
+
+\textbf{Baselines.} Predict the most common class, the median training crash time and the average
+training box.
+
+\textbf{3D CNN settings.} Training uses random 12-second windows (48 frames) and random horizontal flips.
+Evaluation uses whole clips. We train for 20 epochs with the AdamW optimizer, learning rate $10^{-3}$
+and weight decay 0.05. The learning rate follows a one-cycle schedule. Batch size is 8. We use
+half-precision (16-bit) numbers to save memory. Seed is 0. We keep the epoch with the best validation
+score. We used one NVIDIA RTX 2060 graphics card (6 GB). Each run took 27 to 37 minutes. Reading the
+JPEG frames, not the graphics card, limited the speed. We tested six designs, one run each
+(Table~\ref{tab:sweep}). We did not use the test set.
+
+\textbf{Pretrained-feature settings.} Sathvik's default: 30 epochs, AdamW, learning rate $10^{-3}$,
+batch size 16, 160-frame windows. He keeps the epoch with the best validation score.
+Puja's BiGRU: 10 epochs, Adam optimizer, learning rate $10^{-3}$, batch size 8, seed 42. She keeps the
+epoch with the lowest validation loss. \todo{Confirm the settings of the final runs.}
+
+\textbf{Code.} We wrote our own training code in PyTorch. We used released weights for ResNet-18,
+DINOv2 and YOLOv8 \cite{yolov8}. \todo{Add versions.}
+
+\subsection{Results}
+\label{sec:results}
+\begin{table}[htbp]
+  \centering
+  \caption{3D CNN designs on validation (73 real clips). RF (receptive field) is how many seconds of
+  video each output frame sees.}
+  \label{tab:sweep}
+  \small
+  \begin{tabular}{lrrcccc}
+    \toprule
+    Design & Params & RF (s) & Score & Type F1 & Within 1\,s & Box mIoU \\
+    \midrule
+    default (4 stages, 1 block each) & 4.2M & 4.75 & 0.282 & 0.433 & 0.329 & 0.084 \\
+    deeper (2 blocks each)          & 8.9M & 8.75 & 0.318 & 0.440 & 0.397 & 0.118 \\
+    temporal (time kernel 5)        & 6.6M & 9.25 & 0.297 & 0.397 & 0.411 & 0.084 \\
+    hires ($144\times256$ input)    & 4.2M & 4.75 & 0.315 & 0.427 & 0.425 & 0.093 \\
+    3-stage (2 blocks each)         & 2.7M & 6.75 & \textbf{0.343} & \textbf{0.471} & \textbf{0.452} & 0.105 \\
+    wide (2$\times$ channels)       & 15.1M & 4.75 & 0.289 & 0.423 & 0.356 & 0.088 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{3D CNN designs.} The 3-stage design scores best: 0.343 against 0.282 for the default. It is
+also the smallest, with 2.7 million parameters. We resampled the validation clips 2,000 times
+(bootstrap). The gain over the default is $+0.059$. The 95\% confidence interval (CI) is $-0.003$ to
+$+0.123$. The other designs are within noise of each other. Three patterns stand out.
+\begin{enumerate}
+  \item Seeing more time helps timing. The two designs that see 4.75 seconds have the worst time error
+  (MAE 4.0 seconds). Wider time kernels cut clips that are off by more than 5 seconds from 21 to 13.
+  \item More parameters alone do not help. The wide design has 3.6 times the parameters but gains only
+  $+0.007$.
+  \item Higher resolution overfits. It peaks at epoch 11 and then gets worse. We have only 434 real
+  training clips.
+\end{enumerate}
+The 3-stage design sees more time and keeps the finest spatial map ($7\times13$). It does both with the
+fewest parameters.
+
+\begin{table}[htbp]
+  \centering
+  \caption{All models on validation. \todo{Rows marked $\dagger$ use the 75-clip split. Move all models
+  to one split. Add Sathvik's results and test results.}}
+  \label{tab:results}
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+    Method & Acc & Macro F1 & Time MAE (s) & Within 1\,s & Box mIoU \\
+    \midrule
+    Baseline (common class, median time, average box)$^\dagger$ & 0.160 & 0.055 & 3.14 & -- & 0.044 \\
+    ResNet-18 + BiGRU$^\dagger$                        & 0.520 & 0.329 & 2.63 & 0.320 & -- \\
+    \quad + YOLO vehicle pair at predicted time$^\dagger$ & -- & -- & -- & -- & 0.077 \\
+    \todo{DINOv2 + transformer ensemble (final)}         & & & & & \\
+    3D CNN from scratch (3-stage)                        & 0.603 & 0.471 & 3.13 & 0.452 & 0.105 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Comparison.} \todo{Rewrite once all models use one split.} For now, the 3D CNN has better crash
+type F1 and more clips within 1 second than the BiGRU. The BiGRU has lower average time error, so it
+makes fewer large misses.
+
+\textbf{Timing errors hurt the box.} Both box methods do better at the true crash time. The 3D CNN box
+head goes from 0.105 to 0.161 mIoU. The YOLO pair rule goes from 0.077 to 0.224. The typical time error
+is about 1.6 seconds. That puts the box on the wrong frame. Better timing should give better boxes.
+
+\textbf{Limitations.} Each 3D CNN design ran once. Validation has only 73 to 75 clips, with 4 head-on
+clips, so macro F1 is noisy. We chose the best epoch on the same validation set, so validation scores
+are a little optimistic. The models see the whole clip, including frames after the crash. So they cannot
+yet run live. \todo{Add test results.}
+
+\section{Team Member Contributions [not counted in the page budget]}
+% DRAFT from commits and AI_USAGE.md. Each member should confirm their own entry.
+\begin{description}
+  \item[{Hai Dang Nguyen}] Data pipeline: dataset index, frame extraction by decoded time, data loading
+  and metrics. The 3D CNN, its training code, the design comparison and its analysis.
+  \item[{Puja Devarasetty}] ResNet-18 + BiGRU model and its variants (class weighting, time-weighted
+  pooling, spatial grid, extra seeds). Her grouped split file. YOLO box baselines. Presentation figures.
+  \item[{Sathvik Parasa}] Validation split by source video. Shared training and evaluation code for the
+  MLP, TCN, GRU and transformer models. DINOv2 features, stitching, cross-validation ensembles and the
+  final model. YOLO + ByteTrack motion features. Report introduction.
+  \item[Shared responsibilities] \todo{}
+\end{description}
+
+\subsection{External Code and AI Tool Use}
+\todo{Finish from AI\_USAGE.md on every branch.}
+Nguyen used Claude Code (Anthropic, model Claude Opus 5.5) \cite{claude}. It explored the dataset and
+wrote the data pipeline. It wrote the 3D CNN code and ran the design comparison. Nguyen chose the
+designs. It also helped analyse results and draft this report. Puja used Codex (OpenAI, model GPT-6.1
+Terra Light) \cite{codex}. It helped build and test the BiGRU, the grouped split and the YOLO baselines.
+Sathvik's last commit lists Claude Opus 5.5 as co-author. \todo{Sathvik: list your AI use.}
+External models: ResNet-18 ImageNet weights \cite{resnet}, DINOv2 \cite{dinov2} and YOLOv8
+\cite{yolov8}. Team members checked AI-written code and chose every experiment.
+
+\begin{thebibliography}{99}
+  \bibitem{accident} Picek et al. \todo{title}. \emph{CVPR Workshops}, 2026.
+  \bibitem{carla} A.~Dosovitskiy, G.~Ros, F.~Codevilla, A.~Lopez, V.~Koltun. CARLA: An Open Urban
+  Driving Simulator. \emph{CoRL}, 2017.
+  \bibitem{c3d} D.~Tran, L.~Bourdev, R.~Fergus, L.~Torresani, M.~Paluri. Learning Spatiotemporal
+  Features with 3D Convolutional Networks. \emph{ICCV}, 2015.
+  \bibitem{i3d} J.~Carreira, A.~Zisserman. Quo Vadis, Action Recognition? A New Model and the
+  Kinetics Dataset. \emph{CVPR}, 2017.
+  \bibitem{resnet} K.~He, X.~Zhang, S.~Ren, J.~Sun. Deep Residual Learning for Image Recognition.
+  \emph{CVPR}, 2016.
+  \bibitem{dinov2} M.~Oquab et al. DINOv2: Learning Robust Visual Features without Supervision.
+  \emph{TMLR}, 2024.
+  \bibitem{giou} H.~Rezatofighi et al. Generalized Intersection over Union. \emph{CVPR}, 2019.
+  \bibitem{bytetrack} Y.~Zhang et al. ByteTrack: Multi-Object Tracking by Associating Every Detection
+  Box. \emph{ECCV}, 2022.
+  \bibitem{yolov8} G.~Jocher, A.~Chaurasia, J.~Qiu. \emph{Ultralytics YOLOv8}. Version 8.3.253.
+  https://github.com/ultralytics/ultralytics.
+  \bibitem{claude} Anthropic. \emph{Claude Code}, model Claude Opus 5.5. Accessed Dec.\ 2026.
+  \bibitem{codex} OpenAI. \emph{Codex}, model GPT-6.1 Terra Light. Accessed Dec.\ 2026.
+\end{thebibliography}
+
+\end{document}
