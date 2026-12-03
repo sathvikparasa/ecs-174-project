@@ -1,0 +1,46 @@
+{
+  "fixed_box_training_source": "real train only",
+  "fixed_box": [
+    0.41399420950298227,
+    0.40523107795342656,
+    0.5637698712781252,
+    0.5436583318635035
+  ],
+  "selection_rule": "highest detector-confidence vehicle box, fixed-box fallback",
+  "metrics": {
+    "fixed": {
+      "n": 75,
+      "mean_iou": 0.04393890479833451,
+      "iou_at_least_0_3": 0.02666666666666667,
+      "iou_at_least_0_5": 0.013333333333333334,
+      "mean_center_distance_normalized": 0.2338038504045689,
+      "center_hit_rate": 0.08
+    },
+    "pred_time": {
+      "n": 75,
+      "mean_iou": 0.03692057911047421,
+      "iou_at_least_0_3": 0.05333333333333334,
+      "iou_at_least_0_5": 0.013333333333333334,
+      "mean_center_distance_normalized": 0.2582929746827516,
+      "center_hit_rate": 0.05333333333333334
+    },
+    "labeled_time_oracle": {
+      "n": 75,
+      "mean_iou": 0.11539097672075951,
+      "iou_at_least_0_3": 0.17333333333333334,
+      "iou_at_least_0_5": 0.10666666666666667,
+      "mean_center_distance_normalized": 0.24501144627271473,
+      "center_hit_rate": 0.17333333333333334
+    }
+  },
+  "fallbacks": {
+    "pred_time": {
+      "frame_missing": 0,
+      "no_vehicle_detection": 2
+    },
+    "labeled_time_oracle": {
+      "frame_missing": 0,
+      "no_vehicle_detection": 0
+    }
+  }
+}

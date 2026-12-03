@@ -1,0 +1,72 @@
+{
+  "best_epoch": 6,
+  "classes": [
+    "single",
+    "t-bone",
+    "rear-end",
+    "sideswipe",
+    "head-on"
+  ],
+  "metrics": {
+    "val": {
+      "loss": 5.0995657660744405,
+      "n": 77,
+      "accuracy": 0.5194805194805194,
+      "macro_f1": 0.2820503640052512,
+      "time_mae": 2.3401661081747576,
+      "time_median": 1.234566330909729,
+      "time_within_1s": 0.45454545454545453,
+      "confusion": [
+        [
+          22,
+          4,
+          1,
+          0,
+          0
+        ],
+        [
+          5,
+          17,
+          1,
+          0,
+          0
+        ],
+        [
+          11,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          6,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "args": {
+    "epochs": 10,
+    "batch_size": 8,
+    "hidden": 128,
+    "pooling": "time",
+    "lr": 0.001,
+    "seed": 42,
+    "real_type_weight": 1.0,
+    "device": "cpu",
+    "limit_train": 0,
+    "limit_val": 0,
+    "name": "gru_time_pool",
+    "evaluate_test": false
+  }
+}

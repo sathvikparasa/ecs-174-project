@@ -1,0 +1,52 @@
+{
+  "rule": "highest minimum confidence among near/touching pairs; otherwise highest-confidence single; otherwise fixed real-training mean box",
+  "candidate_oracle": "highest IoU candidate selected using validation ground truth; diagnostic upper bound only",
+  "metrics": {
+    "pred_time": {
+      "n": 75,
+      "mean_iou": 0.07745565463555061,
+      "iou_at_least_0_3": 0.12,
+      "iou_at_least_0_5": 0.05333333333333334,
+      "mean_center_distance_normalized": 0.21985293229351976,
+      "center_hit_rate": 0.16
+    },
+    "labeled_time_oracle": {
+      "n": 75,
+      "mean_iou": 0.22433660809787573,
+      "iou_at_least_0_3": 0.26666666666666666,
+      "iou_at_least_0_5": 0.2,
+      "mean_center_distance_normalized": 0.19300160833042687,
+      "center_hit_rate": 0.32
+    },
+    "pred_time_best_candidate_oracle": {
+      "n": 75,
+      "mean_iou": 0.16421870844863878,
+      "iou_at_least_0_3": 0.22666666666666666,
+      "iou_at_least_0_5": 0.12,
+      "mean_center_distance_normalized": 0.15374564188507903,
+      "center_hit_rate": 0.26666666666666666
+    },
+    "labeled_time_best_candidate_oracle": {
+      "n": 75,
+      "mean_iou": 0.668304101045928,
+      "iou_at_least_0_3": 0.8,
+      "iou_at_least_0_5": 0.7733333333333333,
+      "mean_center_distance_normalized": 0.07530580606072183,
+      "center_hit_rate": 0.8133333333333334
+    }
+  },
+  "selection_counts": {
+    "pred_time": {
+      "pair": 67,
+      "single": 6,
+      "fixed": 2,
+      "missing_frame": 0
+    },
+    "labeled_time_oracle": {
+      "pair": 67,
+      "single": 8,
+      "fixed": 0,
+      "missing_frame": 0
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "best_epoch": 5,
+  "classes": [
+    "single",
+    "t-bone",
+    "rear-end",
+    "sideswipe",
+    "head-on"
+  ],
+  "metrics": {
+    "val": {
+      "loss": 5.157393727983747,
+      "n": 77,
+      "accuracy": 0.5584415584415584,
+      "macro_f1": 0.30135271493543525,
+      "time_mae": 2.483401101130944,
+      "time_median": 1.8333330154418945,
+      "time_within_1s": 0.37662337662337664,
+      "confusion": [
+        [
+          20,
+          5,
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          22,
+          1,
+          0,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0,
+          1
+        ],
+        [
+          5,
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          1,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "args": {
+    "epochs": 10,
+    "batch_size": 8,
+    "hidden": 128,
+    "spatial": "mean",
+    "pooling": "mean",
+    "lr": 0.001,
+    "seed": 33,
+    "real_type_weight": 1.0,
+    "device": "cpu",
+    "limit_train": 0,
+    "limit_val": 0,
+    "name": "gru_seed33",
+    "evaluate_test": false
+  }
+}

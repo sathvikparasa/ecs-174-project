@@ -1,0 +1,73 @@
+{
+  "best_epoch": 2,
+  "classes": [
+    "single",
+    "t-bone",
+    "rear-end",
+    "sideswipe",
+    "head-on"
+  ],
+  "metrics": {
+    "val": {
+      "loss": 5.23962850384898,
+      "n": 77,
+      "accuracy": 0.4805194805194805,
+      "macro_f1": 0.2771106510236945,
+      "time_mae": 2.75192165761799,
+      "time_median": 1.5682334899902344,
+      "time_within_1s": 0.38961038961038963,
+      "confusion": [
+        [
+          16,
+          6,
+          5,
+          0,
+          0
+        ],
+        [
+          3,
+          19,
+          0,
+          1,
+          0
+        ],
+        [
+          10,
+          2,
+          2,
+          0,
+          0
+        ],
+        [
+          6,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          2,
+          1,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "args": {
+    "epochs": 10,
+    "batch_size": 8,
+    "hidden": 128,
+    "spatial": "grid",
+    "pooling": "mean",
+    "lr": 0.001,
+    "seed": 42,
+    "real_type_weight": 1.0,
+    "device": "cpu",
+    "limit_train": 0,
+    "limit_val": 0,
+    "name": "gru_grid",
+    "evaluate_test": false
+  }
+}
