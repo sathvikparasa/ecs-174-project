@@ -15,6 +15,9 @@ Entry format: date · person · tool + model · task · files/outputs affected �
 | 2026-11-30 | Nguyen | same | Computed trivial baselines (majority class, median time, mean box) and a source-video leakage check across splits | numbers in planning notes | |
 | 2026-11-30 | Nguyen | same | Planned experiments, compute budget and report outline against the course template | planning notes | |
 | 2026-11-30 | Nguyen | same | Set up repo (`.gitignore`, `requirements.txt`, `README.md`, this log) | repo files | |
+| 2026-12-02 | Nguyen | Claude Code (Anthropic), model Claude Opus 5.5 (`claude-opus-5-5`) | Downloaded/unzipped the ACCIDENT dataset, set up `.venv` (Python 3.12 via uv, torch 2.15 + CUDA 13.2 on RTX 2060), ran `build_index.py` and `extract_frames.py`; checked train/val/test splits for clip and source-video overlap (train/val: none; train/test: 3 source videos from the official split) | `ACCIDENT/`, `.venv/`, `work/index.csv`, `work/frames/` (not in git) | |
+| 2026-12-02 | Nguyen | same | Wrote a from-scratch 3D CNN (residual 3D conv stages, time never strided, same type/time/box heads as `models.Net`) with the architecture set from the command line, its training script, and a script to compare runs | `pipeline/models3d.py`, `pipeline/train3d.py`, `pipeline/compare.py` | |
+| 2026-12-03 | Nguyen | same | Benchmarked training time, ran the 6-config 3D CNN sweep (configs proposed by the AI, chosen by Nguyen), analysed the results (receptive field / spatial map / bootstrap CIs) and wrote them up | `experiments/3dcnn_sweep.md`; `work/results/c3d_*` (not in git) | |
 
 ## Human decisions
 
@@ -29,6 +32,7 @@ Decisions made by team members (not by the AI tool), including where they overro
 | 2026-11-30 | Nguyen | Repo holds code only; each teammate downloads the ACCIDENT dataset separately. |
 | 2026-11-30 | Nguyen | Compute: two Colab Pro accounts, Nguyen's RTX 2060 (6 GB) desktop, possibly a third member's GPU; deadline in 3 days. |
 | 2026-11-30 | Nguyen | Use AI agents to speed up work, and disclose all AI use in the report's §5.1 via this log. |
+| 2026-12-02 | Nguyen | Took over the CNN. Starting fresh with a 3D CNN on raw frames; Nguyen chooses the architectures to try. The baseline (`train.py`) evaluation is left to its author. |
 
 ## External code, models and data
 

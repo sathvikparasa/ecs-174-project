@@ -19,6 +19,7 @@ Turns the ACCIDENT video clips into frames + labels for accident type, accident 
 | 5b. Ablations | `--data {real,synthetic,both}`, `--pool {grid,global}`, `--flip` | same | |
 | 5c. CV (for the box selector) | `python train.py --model M --folds 5 --fold k --name NAME` for k = 0..4 | `work/results/NAME_f<k>_oof.csv` | |
 | 5d. Test predictions (once) | `python train.py --name NAME_s0 --model M --eval_only --test` | `work/results/NAME_s0_test_pred.csv` | |
+| 5e. 3D CNN (from scratch, on frames; skips step 4) | `python train3d.py [--channels 32,64,128,256 --blocks 1,1,1,1 --kt 3 --size 112,200]` | same files, name `c3d_...`; `python compare.py` tables all runs | |
 | 6. YOLO boxes | `python yolo_boxes.py detect --set train`, `detect --set eval --pred NAME_s0`, `fit --oof NAME`, `eval --pred NAME_s0` | `work/results/NAME_s0_box_report.json`, `NAME_s0_{val,test}_final.csv` | ~10 min |
 | 7. Final report | `python evaluate.py --name NAME_s0 --split test [--boxes NAME_s0_test_final.csv]` | `*_report.json`, time-curve / confusion / failure-case figures | ~1 min |
 
