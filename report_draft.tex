@@ -20,7 +20,8 @@
 \begin{document}
 \maketitle
 % DRAFT (Dec 3). Red [TODO] notes mark gaps.
-% Sources: experiments/3dcnn_sweep.md (feat--3dcnn), experiment_results/README.md (puja-gru-localization),
+% Sources: experiments/3dcnn_sweep.md (validation) and experiments/3dcnn_test_results.md (test) (feat--3dcnn),
+% experiment_results/README.md (puja-gru-localization),
 % code and results on feat--train-models.
 
 \section{Introduction}
@@ -135,12 +136,15 @@ on CPU, checkpoint with the lowest validation loss (epoch 5).
 \textbf{Code.} Approach 1 used PyTorch 2.15, timm 1.0.31 \cite{timm}, scikit-learn 1.9.1, OpenCV 4.11.0 and Ultralytics
 8.3.253; the BiGRU used PyTorch 2.8.0, torchvision 0.23.0, OpenCV 4.11.0 and Ultralytics 8.3.253. All use
 released pretrained ResNet-18, DINOv2 and YOLOv8s weights \cite{resnet,dinov2,yolov8}.
-\todo{Hai Dang: add versions for the 3D CNN runs.}
+The 3D CNN used Python 3.12, PyTorch 2.15.0 with CUDA 13.2, torchvision 0.29.2 and OpenCV 4.11.0 on an
+NVIDIA RTX 2060, and no pretrained weights.
 
 \textbf{Use of the test set.} Test was evaluated three times: in round 1 (before we found the leak), in
 round 2, and for the final model. The round-2 result, which showed timing failing on long clips,
 motivated stitching and the long validation set, so test informed our design. All choices between
 configurations used validation or cross-validation, and the final model was not changed afterwards.
+The 3D CNN designs were compared on validation only; after the 3-stage design was chosen, each of the six
+trained designs was evaluated once on test, with no changes afterwards.
 
 \subsection{Results}
 \label{sec:results}
@@ -163,7 +167,8 @@ colliding pair in only 18\% of clips (49\% at the true time). We dropped them.
 \begin{table}[t]
   \centering
   \caption{Test results (1{,}520 real clips). The baseline always predicts ``single'', 4.5\,s and the
-  average training box. Approach 1's box uses the learned YOLO selector.}
+  average training box. Approach 1's box uses the learned YOLO selector; the 3D CNN's box is its box head
+  alone.}
   \label{tab:test}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
@@ -174,7 +179,7 @@ colliding pair in only 18\% of clips (49\% at the true time). We dropped them.
     Baseline                    & 0.329 & 0.099 & 2.63 & 1.72 & 0.311 & 0.572 & 0.023 \\
     Approach 1, round 2         & 0.357 & 0.266 & 2.97 & 2.07 & 0.269 & 0.491 & 0.065 \\
     Approach 1, final           & \textbf{0.512} & \textbf{0.317} & \textbf{2.61} & \textbf{1.55} & \textbf{0.376} & \textbf{0.593} & \textbf{0.094} \\
-    \todo{3D CNN (3-stage)}     & & & & & & & \\
+    3D CNN (3-stage)            & 0.355 & 0.219 & 4.97 & 2.47 & 0.324 & 0.459 & 0.061 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -198,33 +203,42 @@ from 0.077 to 0.224. Better timing would improve every output.
 
 \begin{table}[t]
   \centering
-  \caption{3D CNN designs on validation (73 clips). RF: seconds of video each output frame sees.}
+  \caption{3D CNN designs on test (1{,}520 clips). RF: seconds of video each output frame sees.
+  $^*$Chosen on validation (score 0.343) before test was used.}
   \label{tab:sweep}
   \footnotesize
-  \begin{tabular}{lrrcccc}
+  \begin{tabular}{lrrccccc}
     \toprule
-    Design & Params & RF (s) & Score & Type F1 & $\le$1\,s & Box mIoU \\
+    Design & Params & RF (s) & Score & Type F1 & $\le$1\,s & Median (s) & Box mIoU \\
     \midrule
-    default (4 stages, 1 block each) & 4.2M & 4.75 & 0.282 & 0.433 & 0.329 & 0.084 \\
-    deeper (2 blocks each)          & 8.9M & 8.75 & 0.318 & 0.440 & 0.397 & 0.118 \\
-    temporal (time kernel 5)        & 6.6M & 9.25 & 0.297 & 0.397 & 0.411 & 0.084 \\
-    hires ($144\times256$ input)    & 4.2M & 4.75 & 0.315 & 0.427 & 0.425 & 0.093 \\
-    3-stage (2 blocks each)         & 2.7M & 6.75 & \textbf{0.343} & \textbf{0.471} & \textbf{0.452} & 0.105 \\
-    wide (2$\times$ channels)       & 15.1M & 4.75 & 0.289 & 0.423 & 0.356 & 0.088 \\
+    default (4 stages, 1 block each) & 4.2M & 4.75 & 0.183 & \textbf{0.229} & 0.262 & 2.75 & 0.057 \\
+    deeper (2 blocks each)          & 8.9M & 8.75 & 0.200 & 0.222 & 0.315 & 2.44 & 0.062 \\
+    temporal (time kernel 5)        & 6.6M & 9.25 & 0.175 & 0.197 & 0.274 & 2.66 & 0.055 \\
+    hires ($144\times256$ input)    & 4.2M & 4.75 & \textbf{0.202} & 0.223 & 0.316 & \textbf{2.42} & \textbf{0.065} \\
+    3-stage (2 blocks each)$^*$     & 2.7M & 6.75 & 0.201 & 0.219 & \textbf{0.324} & 2.47 & 0.061 \\
+    wide (2$\times$ channels)       & 15.1M & 4.75 & 0.190 & 0.218 & 0.294 & 2.54 & 0.057 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\textbf{3D CNN designs} (Table~\ref{tab:sweep}). The 3-stage design scores best (0.343 vs 0.282 for the
-default) and is the smallest (2.7M parameters); its gain over the default has a bootstrap 95\% CI of
-$-0.003$ to $+0.123$, and the other designs are within noise. Seeing more time helps timing: the two
-designs that see 4.75\,s have the worst MAE (4.0\,s). More parameters alone do not help (wide:
-3.6$\times$ the parameters, $+0.007$), and higher resolution overfits.
+\textbf{3D CNN designs} (Table~\ref{tab:sweep}). We chose among the six designs on validation, where the
+3-stage design scored best (0.343 vs 0.282 for the default), then evaluated each once on test. On test
+every design scores 0.10--0.14 lower than on validation. The 3-stage design (0.201) ties the deeper and
+higher-resolution designs (bootstrap 95\% CIs of the differences within $\pm0.012$) and beats the
+default by 0.019 (CI 0.006 to 0.030). Depth or more spatial detail improves timing over the default
+(within 1\,s: 0.315--0.324 vs 0.262); more parameters alone barely help (wide: 3.6$\times$ the
+parameters, $+0.007$); and the larger time kernel, which had the best validation time error, is last.
+The drop from validation has two causes. Test clips are twice as long, and the 3D CNN was trained on
+12\,s windows without stitching: on test clips of 20\,s or less the 3-stage design is within 1\,s on
+44\% of clips, as on validation (45\%), but on longer clips on 27\%, and most misses are late. And crash
+type does not transfer from the synthetic clips: rear-end F1 is 0.03, and the model predicts ``single''
+for 62\% of clips, including 75\% of rear-end crashes.
 
 \begin{table}[t]
   \centering
-  \caption{Validation. Approach 1 (mean of 10 single DINOv2 models) and the 3D CNN use the same 73 clips;
-  $\dagger$: the BiGRU's 75-clip split, not directly comparable.}
+  \caption{Validation. Approach 1 (mean of 10 single DINOv2 models) on our 73 clips;
+  $\dagger$: the BiGRU's 75-clip split, not directly comparable. The 3D CNN's test results are in
+  Tables~\ref{tab:test} and~\ref{tab:sweep}.}
   \label{tab:val}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
@@ -232,8 +246,7 @@ designs that see 4.75\,s have the worst MAE (4.0\,s). More parameters alone do n
     \toprule
     Method & Acc & Macro F1 & MAE (s) & $\le$1\,s & Box mIoU \\
     \midrule
-    Approach 1, single DINOv2 models            & \textbf{0.627} & 0.443 & \textbf{1.95} & \textbf{0.477} & 0.098 \\
-    3D CNN from scratch (3-stage)               & 0.603 & \textbf{0.471} & 3.13 & 0.452 & \textbf{0.105} \\
+    Approach 1, single DINOv2 models            & \textbf{0.627} & \textbf{0.443} & \textbf{1.95} & \textbf{0.477} & \textbf{0.098} \\
     \midrule
     Baseline$^\dagger$ (common class, median time, average box) & 0.160 & 0.055 & 3.14 & 0.187 & 0.044 \\
     ResNet-18 + BiGRU, + YOLO pair rule$^\dagger$ & 0.520 & 0.329 & 2.63 & 0.320 & 0.077 \\
@@ -241,17 +254,23 @@ designs that see 4.75\,s have the worst MAE (4.0\,s). More parameters alone do n
   \end{tabular}
 \end{table}
 
-\textbf{Approach 1 vs Approach 2} (Table~\ref{tab:val}, Figure~\ref{fig:compare}). On the same validation
-clips, Approach 1 times crashes better (MAE 1.95\,s vs 3.13\,s); type and box at the predicted time are
-close to a tie, and the 3D CNN's box is better at the true time (0.161 vs 0.118). (The 3D CNN was chosen among six designs on these clips.) We chose Approach 1 for its timing and
-because it was tested on long clips. \todo{Add the 3D CNN test row to Table~\ref{tab:test}.}
+\textbf{Approach 1 vs Approach 2} (Table~\ref{tab:test}). On test, the final Approach 1 model beats the
+3D CNN on every metric (accuracy 0.51 vs 0.36, macro F1 0.32 vs 0.22, within 1\,s 0.38 vs 0.32). Against
+Approach 1 without stitching (round 2), the 3D CNN is within 1\,s more often (0.324 vs 0.269) at similar
+accuracy (0.355 vs 0.357), but with lower macro F1 (0.219 vs 0.266) and a much larger MAE (4.97\,s vs
+2.97\,s). Its box head alone matches the final model's box head (0.061 each, before the YOLO selector).
+Its timing does not beat the constant 4.5\,s guess: $+1.2$ points within 1\,s (bootstrap 95\% CI $-2.1$
+to 4.5), 11 points worse within 2\,s, and an MAE of 4.97\,s vs 2.63\,s. On the short validation clips the
+two approaches were close (Figure~\ref{fig:compare}); test shows that long clips separate them, which is
+why we chose Approach 1, the only one trained with stitching and selected on long clips.
 
 \textbf{BiGRU baseline} (Table~\ref{tab:val}). Box mIoU at the predicted time is 0.044 for the fixed
 box, 0.037 for the most confident vehicle and 0.077 for the pair rule (IoU $\ge 0.3$ on 9 of 75 clips).
 Earlier runs tested real-data weighting, predicted-time pooling, spatial-grid features and extra seeds.
 
 \textbf{Speed and limitations.} The final model takes about 1.1\,s per 23\,s clip on an Apple M5 Pro
-(DINOv2 0.87\,s, ten temporal models 0.06\,s, YOLO 0.16\,s), about 21$\times$ real time. Validation is small (73--75 clips) and best epochs are chosen on it, so its
+(DINOv2 0.87\,s, ten temporal models 0.06\,s, YOLO 0.16\,s), about 21$\times$ real time. The 3D CNN
+takes about 22\,ms per clip on an RTX 2060 once frames are decoded (decoding not included). Validation is small (73--75 clips) and best epochs are chosen on it, so its
 scores are noisy and slightly optimistic. The models see whole clips,
 including frames after the crash, so they do not show live detection or false-alarm rates.
 
