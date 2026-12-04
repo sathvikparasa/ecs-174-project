@@ -11,80 +11,37 @@
 \usepackage{xcolor}
 \usepackage{amsmath}
 
-\title{Detecting Car Crashes from Traffic Cameras}
+\title{\vspace{-2cm}Detecting Car Crashes from Traffic Cameras}
 \author{{Hai Dang Nguyen} \\
         {Puja Devarasetty} \\
         {Sathvik Parasa}}
-
+\date{}
 
 \begin{document}
 \maketitle
+\vspace{-0.7cm}
 
 \section{Introduction}
-Car crashes kill about 40,000 people a year in the US, but fast emergency response can save lives. Most US intersections and highways have traffic cameras, but there are too many feeds for people to watch. Sometimes, crashes also happen in remote areas where only a camera records the event, making it harder for bystanders to call the accident in. Given a clip from a fixed traffic camera, we predict when the crash happens, where it is in the frame, and its type (rear-end, T-bone, head-on, sideswipe or single-vehicle), which could drive automatic alerts to emergency dispatch, enabling first responders to better handle accidents.
+Around 40,000 people die in car crashes each year in the US, and faster emergency response can save lives. Although many roads and intersections have traffic cameras, manually monitoring every feed is impractical. Our project uses fixed traffic-camera footage to predict a crash's time, location, and type (rear-end, T-bone, head-on, sideswipe, or single-vehicle), with the goal of automating emergency alerts and reducing response times.
 
 \section{Related Work}
-A 3D CNN slides its filters over time as well as space, so it can learn motion from video \cite{c3d}. 3D
-CNNs need a lot of video data; inflated 3D networks (I3D) start from 2D image weights to reduce this need \cite{i3d}; we test a small 3D CNN with no pretraining. A cheaper option runs a pretrained image model on each frame, here ResNet-18 \cite{resnet} or DINOv2
-\cite{dinov2}, whose self-supervised features transfer well, and a sequence model
-over the frame features: a temporal convolutional network (TCN) \cite{tcn}, a gated recurrent unit (GRU)
-network \cite{gru} or a transformer \cite{transformer}. The YOLO detector \cite{yolov8} and the ByteTrack
-tracker \cite{bytetrack} find and follow vehicles without training on crash data. We use the ACCIDENT
-dataset \cite{accident}, which has real traffic-camera clips and synthetic clips from the CARLA driving
-simulator \cite{carla}.
+3D CNNs capture motion by applying convolutional filters across spatial and temporal dimensions \cite{c3d}. An alternative approach uses pretrained models such as ResNet-18 and DINOv2 \cite{resnet,dinov2} for frame-level feature extraction, followed by temporal models such as TCNs, GRUs, and transformers \cite{tcn,gru}. YOLO and ByteTrack provide vehicle detection and tracking without crash-specific training \cite{yolov8,bytetrack}. We use the ACCIDENT dataset \cite{accident}, which combines real traffic-camera footage with synthetic crashes generated using CARLA \cite{carla}.
 
 \section{Method}
-\textbf{Outputs and heads.} The model predicts the crash type (5 classes), the crash time, and a box
-around the colliding vehicles at contact (corners scaled to 0--1). Approach 1 and the 3D CNN make one
-feature vector per frame and share three heads. The \emph{time head} scores each frame; a softmax over
-frames gives a crash probability per frame, whose peak is the predicted time. Its target is a Gaussian
-(standard deviation 0.5\,s) around the true time. The \emph{type head} combines the frames near the
-predicted crash with the clip average (class-weighted cross-entropy). The \emph{box head} reads a
-$3\times5$ feature grid at the true crash frame in training and the predicted frame at test (loss:
-$5\times$ L1 plus generalized IoU \cite{giou}). The total loss is the sum of the three.
 
-\textbf{Approach 1: pretrained frame features} (Figure~\ref{fig:pipeline}). A frozen pretrained network
-encodes each frame into a $3\times5$ grid of features, which keeps spatial layout for the box. We first
-used ResNet-18 \cite{resnet} (512 numbers per cell), then DINOv2 ViT-B/14 \cite{dinov2}: frames resized to
-$182\times322$ give a $13\times23$ patch grid, averaged to $3\times5$ (768 per cell). A temporal model
-with 128-dimensional features then reads the clip. We compared four: a per-frame multilayer perceptron
-(MLP, no temporal context), a TCN with dilations 1, 2 and 4, a two-layer bidirectional GRU, and a
-two-layer transformer with each frame's timestamp as a sinusoidal position code.
+\textbf{Outputs and heads.} The models predict crash type (5 classes), crash time, and a bounding box around the colliding vehicles with coordinates normalized to 0--1. Approach 1 and the 3D CNN share three heads. The \emph{time head} applies a softmax over frame scores, with a Gaussian target centered at the true crash time (standard deviation 0.5\,s). The \emph{type head} combines features near the predicted crash with clip-average features using class-weighted cross-entropy. The \emph{box head} uses a $3\times5$ feature grid at the true crash frame during training and the predicted frame during testing (loss: $5\times$ L1 plus generalized IoU). The total loss is the sum of all three.
 
-\emph{Stitching.} Test clips are about twice as long as training clips (median 30\,s vs 15\,s). In
-training, stitching pads a clip, before or after, with normal-traffic frames taken from another training
-clip more than 2\,s before its crash, shifting timestamps to stay continuous. 
+\textbf{Approach 1: pretrained frame features} (Figure~\ref{fig:pipeline}). A frozen ResNet-18 or DINOv2 ViT-B/14 encodes each frame into a $3\times5$ spatial feature grid, with 512 or 768 features per cell, respectively. DINOv2 processes $182\times322$ frames into a $13\times23$ patch grid before pooling. We compare four temporal models with 128-dimensional features: a per-frame MLP, a TCN with dilations 1, 2 and 4, a two-layer bidirectional GRU, and a two-layer transformer with sinusoidal timestamp encoding.
 
-\emph{Final ensemble.} We train two configurations with 5-fold cross-validation: DINOv2 + transformer and
-DINOv2 + GRU, both with stitching. The crash type is the mean class probability of the five transformers;
-the crash time is the peak of the mean time curve of all ten models; the box comes from the model whose
-own time is closest.
+\emph{Stitching.} Test clips are twice as long as training clips (median 30\,s vs 15\,s). Stitching extends training clips before or after with normal-traffic frames sampled more than 2\,s before another training clip's crash, adjusting timestamps for continuity.
 
-\emph{Learned YOLO box selector.} At the predicted time, a COCO-pretrained YOLOv8s \cite{yolov8} detects
-vehicles in the full-size frame. Candidates are the box head's box, each vehicle, and the union of each
-touching pair. A gradient-boosted regressor, trained on held-out cross-validation predictions, predicts each
-candidate's IoU with the true box from its position, size, confidence and overlap with the box head's
-box; we keep the best.
+\emph{Final ensemble.} We train DINOv2 + transformer and DINOv2 + GRU with stitching using 5-fold cross-validation. Crash type is predicted by averaging the five transformers' class probabilities, while crash time is the peak of all ten models' averaged time curves. The box comes from the model whose individual time prediction is closest to the ensemble prediction.
 
-\textbf{Baseline: ResNet-18 + BiGRU.} ResNet-18 features averaged over each frame feed a one-layer
-bidirectional GRU (128 units per direction) with time and type heads, no class weights and no box head.
-For its box, a rule picks the pair of nearby YOLO vehicles with the highest minimum confidence at the
-predicted time, falling back to the most confident single vehicle, then to the average training box.
+\emph{Learned YOLO box selector.} COCO-pretrained YOLOv8s detects vehicles at the predicted crash time. Candidates include the box head's prediction, individual vehicles, and unions of touching vehicle pairs. A gradient-boosted regressor trained on held-out cross-validation predictions estimates candidate IoU using position, size, confidence, and overlap with the box head's prediction, and the highest-scoring candidate is selected.
 
-\textbf{Approach 2: 3D CNN from scratch.} This model learns from raw $112\times200$ frames with random
-initial weights. A 3D convolution is followed by stages of residual blocks, each with two 3D convolutions
-and a skip connection. The network shrinks the frame size but never the number of frames, so it keeps
-one feature vector per frame for the time head and works on clips of any length. Stages, blocks,
-channels and the temporal kernel size are configurable.
+\textbf{Baseline: ResNet-18 + BiGRU.} Spatially averaged ResNet-18 features feed a one-layer bidirectional GRU (128 units per direction) with time and type heads, no class weights, and no box head. Localization selects the nearby YOLO vehicle pair with the highest minimum confidence, falling back to the most confident vehicle or the average training box.
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/9_model_diagram.png}
-  \caption{Approach 1. A frozen DINOv2 model encodes each frame; a temporal model predicts the crash type,
-  a crash-probability curve over time and a box; YOLOv8 detections at the predicted time refine the box.}
-  \label{fig:pipeline}
-\end{figure}
-
+\textbf{Approach 2: 3D CNN from scratch.} The model processes raw $112\times200$ frames using an initial 3D convolution followed by residual blocks, each containing two 3D convolutions and a skip connection. Spatial dimensions are reduced while temporal resolution is preserved, allowing variable-length clips. Stages, blocks, channels, and temporal kernel size are configurable.
 \section{Experiments and Results}
 \subsection{Dataset and Preparation}
 ACCIDENT \cite{accident} has 2{,}027 real clips (official split: 507 train, 1{,}520 test) and 2{,}211
@@ -310,8 +267,7 @@ including frames after the crash, so they do not show live detection or false-al
 \subsection{External Code and AI Tool Use}
 \textbf{Hai Dang}: I used Claude Code (Opus 5.5) \. It explored the dataset and wrote the data pipeline. It wrote the 3D CNN code and ran the design comparison. I chose the designs. It also helped analyse results and draft this report. 
 
-\textbf{Puja}: I used Codex (OpenAI, model GPT-6.1
-Terra Light). It helped with data setup and inspection, BiGRU implementation and experiments, the split audit, grouped split, YOLO localization baselines, figures, and report text.
+\textbf{Puja}: I used Codex (OpenAI, model GPT-6.1 Terra) for implementation and debugging assistance. I directed dataset preparation, ResNet-18 feature extraction, BiGRU experiments, data leakage analysis, and YOLO localization baselines. I evaluated model performance and contributed to the report.
 
 \textbf{Sathvik}: I used Claude Code (Opus 5.5). It wrote and ran the Approach 1 training, cross-validation, feature-extraction, tracking and evaluation code, ran the experiments, analysed the results, made the figures and demo video. Sathvik chose the experiments and reviewed the results. External models: ResNet-18 ImageNet weights, DINOv2 (through timm) and YOLOv8.
 
