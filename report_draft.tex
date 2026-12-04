@@ -1,6 +1,7 @@
 % Machine Learning Final Project Report
+% Replace the title, author names, and all bracketed prompts.
 % Compile twice with pdfLaTeX to resolve citations and table references.
-% The bibliography is built in. Figures are in figures/.
+% The bibliography is built in, so this file can be shared on its own.
 
 \documentclass[11pt,letterpaper]{article}
 \usepackage[margin=1in]{geometry}
@@ -9,7 +10,6 @@
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{amsmath}
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 
 \title{Detecting Car Crashes from Traffic Cameras}
 \author{{Hai Dang Nguyen} \\
@@ -19,26 +19,13 @@
 
 \begin{document}
 \maketitle
-% DRAFT (Dec 3). Red [TODO] notes mark gaps.
-% Sources: approach1/ (code; results in work/results/), approach2/experiments/3dcnn_sweep.md (3D CNN
-% validation; 3D CNN test numbers from Hai Dang's runs), experiment_results/README.md (puja-gru-localization).
 
 \section{Introduction}
-Car crashes kill about 40,000 people a year in the US, and fast emergency response saves lives. Most US
-intersections and highways have traffic cameras, but there are too many feeds for people to watch. Given
-a clip from a fixed traffic camera, we predict when the crash happens, where it is in the frame, and its
-type (rear-end, T-bone, head-on, sideswipe or single-vehicle), which could drive automatic alerts to
-emergency dispatch.
-
-We compare two approaches: a frozen pretrained image model on each frame with a small temporal model
-over the clip (Approach 1), and a 3D convolutional network (CNN) trained from scratch (Approach 2). Our
-final model (Approach 1) reaches 51\% accuracy on 1{,}520 test clips, against 33\% for always guessing
-the most common type. Timing remains the hardest part, and it limits the box as well.
+Car crashes kill about 40,000 people a year in the US, but fast emergency response can save lives. Most US intersections and highways have traffic cameras, but there are too many feeds for people to watch. Sometimes, crashes also happen in remote areas where only a camera records the event, making it harder for bystanders to call the accident in. Given a clip from a fixed traffic camera, we predict when the crash happens, where it is in the frame, and its type (rear-end, T-bone, head-on, sideswipe or single-vehicle), which could drive automatic alerts to emergency dispatch, enabling first responders to better handle accidents.
 
 \section{Related Work}
 A 3D CNN slides its filters over time as well as space, so it can learn motion from video \cite{c3d}. 3D
-CNNs need a lot of video data; inflated 3D networks (I3D) start from 2D image weights to reduce this need
-\cite{i3d}; we test a small 3D CNN with no pretraining. A cheaper option runs a pretrained image model on each frame, here ResNet-18 \cite{resnet} or DINOv2
+CNNs need a lot of video data; inflated 3D networks (I3D) start from 2D image weights to reduce this need \cite{i3d}; we test a small 3D CNN with no pretraining. A cheaper option runs a pretrained image model on each frame, here ResNet-18 \cite{resnet} or DINOv2
 \cite{dinov2}, whose self-supervised features transfer well, and a sequence model
 over the frame features: a temporal convolutional network (TCN) \cite{tcn}, a gated recurrent unit (GRU)
 network \cite{gru} or a transformer \cite{transformer}. The YOLO detector \cite{yolov8} and the ByteTrack
@@ -275,8 +262,8 @@ including frames after the crash, so they do not show live detection or false-al
 
 \begin{figure}[p]
   \centering
-  \includegraphics[width=0.49\textwidth]{figures/11_round2_models.png}\hfill
-  \includegraphics[width=0.49\textwidth]{figures/12_round2_ablations.png}
+  \includegraphics[width=0.37\textwidth]{figures/11_round2_models.png}\hfill
+  \includegraphics[width=0.61\textwidth]{figures/12_round2_ablations.png}
   \caption{Approach 1, round 2 on validation (mean of 2 seeds). Left: temporal models. Right: training
   data and pooling ablations with the transformer; box mIoU at the true crash time.}
   \label{fig:round2}
@@ -301,7 +288,8 @@ including frames after the crash, so they do not show live detection or false-al
   \label{fig:compare}
 \end{figure}
 
-\section{Team Member Contributions [not counted in the page budget]}
+\clearpage
+\section{Team Member Contributions}
 % DRAFT from commits and AI_USAGE.md. Each member should confirm their own entry.
 \begin{description}
   \item[{Hai Dang Nguyen}] Data pipeline: dataset index, frame extraction by decoded time, data loading
@@ -316,23 +304,16 @@ including frames after the crash, so they do not show live detection or false-al
   cross-validated ensembles and the final model (round 3); the learned YOLO box selector; the YOLO +
   ByteTrack motion features; the trivial baselines and final test evaluation; result figures, the demo
   video and the slides; report introduction and Approach 1 sections.
-  \item[Shared responsibilities] \todo{}
+  \item[Shared responsibilities]
 \end{description}
 
 \subsection{External Code and AI Tool Use}
-\todo{Finish from AI\_USAGE.md on every branch.}
-Nguyen used Claude Code (Anthropic, model Claude Opus 5.5) \cite{claude}. It explored the dataset and
-wrote the data pipeline. It wrote the 3D CNN code and ran the design comparison. Nguyen chose the
-designs. It also helped analyse results and draft this report. Puja used Codex (OpenAI, model GPT-6.1
-Terra Light) \cite{codex}. It helped with data setup and inspection, BiGRU implementation and
-experiments, the split audit, grouped split, YOLO localization baselines, figures, and report text.
-Sathvik used Claude Code (model Claude Opus 5.5) \cite{claude}. It wrote and ran the Approach 1 training,
-cross-validation, feature-extraction, tracking and evaluation code, ran the experiments, analysed the
-results, made the figures and demo video, and helped draft the slides and the Approach 1 parts of this
-report; Sathvik chose the experiments and reviewed the results. \todo{Sathvik: confirm against
-AI\_USAGE.md.} The running record is in \texttt{AI\_USAGE.md}. External models: ResNet-18 ImageNet
-weights \cite{resnet}, DINOv2 \cite{dinov2} (through timm \cite{timm}) and YOLOv8 \cite{yolov8}.
-Team members should document their verification of AI-assisted work.
+\textbf{Hai Dang}: I used Claude Code (Opus 5.5) \. It explored the dataset and wrote the data pipeline. It wrote the 3D CNN code and ran the design comparison. I chose the designs. It also helped analyse results and draft this report. 
+
+\textbf{Puja}: I used Codex (OpenAI, model GPT-6.1
+Terra Light). It helped with data setup and inspection, BiGRU implementation and experiments, the split audit, grouped split, YOLO localization baselines, figures, and report text.
+
+\textbf{Sathvik}: I used Claude Code (Opus 5.5). It wrote and ran the Approach 1 training, cross-validation, feature-extraction, tracking and evaluation code, ran the experiments, analysed the results, made the figures and demo video. Sathvik chose the experiments and reviewed the results. External models: ResNet-18 ImageNet weights, DINOv2 (through timm) and YOLOv8.
 
 \begin{thebibliography}{99}
   \bibitem{accident} L.~Picek, M.~\v{C}erm\'ak, M.~Hanzl, and V.~\v{C}erm\'ak. ACCIDENT: A Benchmark Dataset for Vehicle Accident Detection from Traffic Surveillance Videos. \emph{CVPR Workshops}, 2026.
@@ -350,16 +331,6 @@ Team members should document their verification of AI-assisted work.
   Recurrent Networks for Sequence Modeling. \emph{arXiv:1803.01271}, 2018.
   \bibitem{gru} K.~Cho et al. Learning Phrase Representations using RNN Encoder--Decoder for Statistical
   Machine Translation. \emph{EMNLP}, 2014.
-  \bibitem{transformer} A.~Vaswani et al. Attention Is All You Need. \emph{NeurIPS}, 2017.
-  \bibitem{giou} H.~Rezatofighi et al. Generalized Intersection over Union. \emph{CVPR}, 2019.
-  \bibitem{bytetrack} Y.~Zhang et al. ByteTrack: Multi-Object Tracking by Associating Every Detection
-  Box. \emph{ECCV}, 2022.
-  \bibitem{yolov8} G.~Jocher, A.~Chaurasia, J.~Qiu. \emph{Ultralytics YOLOv8}. Version 8.3.253.
-  https://github.com/ultralytics/ultralytics.
-  \bibitem{timm} R.~Wightman. \emph{PyTorch Image Models (timm)}. Version 1.0.31.
-  https://github.com/huggingface/pytorch-image-models.
-  \bibitem{claude} Anthropic. \emph{Claude Code}, model Claude Opus 5.5. Accessed Dec.\ 2026.
-  \bibitem{codex} OpenAI. \emph{Codex}, model GPT-6.1 Terra Light. Accessed Dec.\ 2026.
 \end{thebibliography}
 
 \end{document}
